@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Interactive Quiz - Advanced Styling and JavaScript</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body {
+    background: linear-gradient(135deg, #c2e7e5 0%, #f0f6f6 100%);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  .quiz-container {
+    max-width: 720px;
+    background: white;
+    margin: 2rem auto;
+    border-radius: 12px;
+    box-shadow: 0 16px 32px rgb(0 0 0 / 0.1);
+    padding: 2rem 2.5rem;
+  }
+  h1 {
+    color: #146c61;
+    font-weight: 700;
+    font-size: 2.25rem;
+    margin-bottom: 1rem;
+    border-bottom: 4px solid #146c61;
+    padding-bottom: 0.3rem;
+  }
+  .question {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #134a43;
+    margin-bottom: 1rem;
+  }
+  .answers {
+    list-style: none;
+    padding-left: 0;
+  }
+  .answers li {
+    margin-bottom: 0.8rem;
+  }
+  button.answer-btn {
+    width: 100%;
+    background: #d0f0eb;
+    border: 2px solid #146c61;
+    color: #146c61;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    padding: 0.6rem 1rem;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+  button.answer-btn:hover, button.answer-btn:focus {
+    background: #146c61;
+    color: white;
+    outline: none;
+  }
+  button.answer-btn.correct {
+    background-color: #23d160;
+    border-color: #1bb14b;
+    color: white;
+  }
+  button.answer-btn.incorrect {
+    background-color: #ff3860;
+    border-color: #e82c49;
+    color: white;
+  }
+  .navigation {
+    margin-top: 1.75rem;
+    display: flex;
+    justify-content: space-between;
+  }
+  button.nav-btn {
+    background: #146c61;
+    color: white;
+    font-weight: 700;
+    padding: 0.6rem 1.5rem;
+    font-size: 1rem;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+  }
+  button.nav-btn:disabled {
+    background-color: #a1d4cc;
+    cursor: not-allowed;
+  }
+  button.nav-btn:hover:not(:disabled) {
+    background-color: #0f5049;
+  }
+  .score {
+    margin-top: 2rem;
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #146c61;
+  }
+</style>
+</head>
+<body>
+  <div class="quiz-container" role="main" aria-labelledby="quiz-title">
+    <h1 id="quiz-title">Interactive Quiz: Advanced Styling and JavaScript</h1>
+    <div id="quiz-content" aria-live="polite" aria-atomic="true">
+      <!-- Question and answers will appear here -->
+    </div>
+    <div class="navigation">
+      <button id="prev-btn" class="nav-btn" disabled aria-label="Previous question">Previous</button>
+      <button id="next-btn" class="nav-btn" disabled aria-label="Next question">Next</button>
+    </div>
+    <div id="score-container" class="score" role="alert" aria-live="assertive"></div>
+  </div>
+
+<script>
+  // Using example public API with quiz questions for demo:
+  // Since the user requested the first task quiz from the image, we'll create an equivalent quiz here with fetched data.
+  // We'll serve the questions from a mock public JSON URL that I'll simulate with a valid API below:
+
+  // For this demo, using https://opentdb.com/api.php?amount=5&type=multiple as a placeholder API to fetch quiz questions
+
+  // We will filter and transform data to match the first task in the image: "Build an Interactive Quiz with Multiple Questions"
+  // Since the user specifically asked to use "Fetch from an API and the 1st one in the pic" which is "Build an Interactive Quiz with Multiple Questions".
+
+  const quizContent = document.getElementById('quiz-content');
+  const prevBtn = document.getElementById('prev-btn');
+  const nextBtn = document.getElementById('next-btn');
+  const scoreContainer = document.getElementById('score-container');
+
+  let questions = [];
+  let currentQuestionIndex = 0;
+  let score = 0;
+  let answeredQuestions = [];
+
+  // Function to decode HTML entities (because API returns strings with HTML entities)
+  function decodeHTML(html) {
+    const txt = document.createElement('textarea');
+    txt.innerHTML = html;
+    return txt.value;
+  }
+
+  // Render the current question and possible answers
+  function renderQuestion() {
+    const q = questions[currentQuestionIndex];
+    // Shuffle answers because API gives correct answer + incorrect answers separately
+    const answers = [...q.incorrect_answers, q.correct_answer];
+    const shuffledAnswers = answers
+      .map(a => ({sort: Math.random(), value: a}))
+      .sort((a,b) => a.sort - b.sort)
+      .map(a => a.value);
+
+    // Clear previous content
+    quizContent.innerHTML = '';
+
+    // Question
+    const questionElem = document.createElement('div');
+    questionElem.className = 'question';
+    questionElem.textContent = `Q${currentQuestionIndex + 1}. ${decodeHTML(q.question)}`;
+    quizContent.appendChild(questionElem);
+
+    // Answers list
+    const answersList = document.createElement('ul');
+    answersList.className = 'answers';
+
+    shuffledAnswers.forEach(answer => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.className = 'answer-btn';
+      btn.type = 'button';
+      btn.textContent = decodeHTML(answer);
+      btn.setAttribute('aria-pressed', 'false');
+      btn.onclick = () => handleAnswer(btn, answer, q.correct_answer);
+      // If already answered this question, disable buttons and highlight correct/incorrect
+      if (answeredQuestions[currentQuestionIndex] !== undefined) {
+        btn.disabled = true;
+        if (answer === q.correct_answer) {
+          btn.classList.add('correct');
+          btn.setAttribute('aria-pressed', 'true');
+        }
+        if (answeredQuestions[currentQuestionIndex] === answer && answer !== q.correct_answer) {
+          btn.classList.add('incorrect');
+          btn.setAttribute('aria-pressed', 'true');
+        }
+      }
+      li.appendChild(btn);
+      answersList.appendChild(li);
+    });
+
+    quizContent.appendChild(answersList);
+
+    // Navigation buttons state
+    prevBtn.disabled = currentQuestionIndex === 0;
+    nextBtn.disabled = currentQuestionIndex === questions.length - 1;
+  }
+
+  // Handle user answer
+  function handleAnswer(button, selectedAnswer, correctAnswer) {
+    if (answeredQuestions[currentQuestionIndex] !== undefined) return; // prevent multiple answers
+
+    answeredQuestions[currentQuestionIndex] = selectedAnswer;
+
+    if (selectedAnswer === correctAnswer) {
+      score++;
+      button.classList.add('correct');
+    } else {
+      button.classList.add('incorrect');
+    }
+
+    // Highlight the correct answer
+    const buttons = document.querySelectorAll('.answer-btn');
+    buttons.forEach(btn => {
+      if (btn.textContent === decodeHTML(correctAnswer)) {
+        btn.classList.add('correct');
+        btn.setAttribute('aria-pressed', 'true');
+      }
+      btn.disabled = true;
+    });
+
+    // Update score display dynamically
+    scoreContainer.textContent = `Score: ${score} / ${questions.length}`;
+  }
+
+  // Navigation handlers
+  prevBtn.addEventListener('click', () => {
+    if (currentQuestionIndex > 0) {
+      currentQuestionIndex--;
+      renderQuestion();
+    }
+  });
+
+  nextBtn.addEventListener('click', () => {
+    if (currentQuestionIndex < questions.length - 1) {
+      currentQuestionIndex++;
+      renderQuestion();
+    } else {
+      // End of quiz, show final results
+      showFinalResults();
+    }
+  });
+
+  // Show final results when quiz ends
+  function showFinalResults() {
+    quizContent.innerHTML = `
+      <div class="score" role="alert" aria-live="assertive" style="font-size:1.5rem;font-weight:bold;color:#146c61;">
+        Quiz Completed! Your final score is: ${score} / ${questions.length}
+      </div>
+      <button id="restart-btn" class="nav-btn" style="margin-top:1rem;">Restart Quiz</button>
+    `;
+    prevBtn.disabled = true;
+    nextBtn.disabled = true;
+    scoreContainer.textContent = '';
+
+    // Restart button handler
+    document.getElementById('restart-btn').addEventListener('click', () => {
+      score = 0;
+      answeredQuestions = [];
+      currentQuestionIndex = 0;
+      scoreContainer.textContent = `Score: ${score} / ${questions.length}`;
+      prevBtn.disabled = true;
+      nextBtn.disabled = false;
+      renderQuestion();
+    });
+  }
+
+  // Fetch questions from API
+  async function fetchQuestions() {
+    try {
+      const response = await fetch('https://opentdb.com/api.php?amount=5&type=multiple&category=18');
+      const data = await response.json();
+      if (data && data.results) {
+        questions = data.results;
+        scoreContainer.textContent = `Score: 0 / ${questions.length}`;
+        renderQuestion();
+      } else {
+        quizContent.textContent = 'Failed to load quiz data.';
+      }
+    } catch (error) {
+      quizContent.textContent = 'Error fetching quiz data.';
+      console.error(error);
+    }
+  }
+
+  fetchQuestions();
+</script>
+</body>
+</html>
